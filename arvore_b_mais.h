@@ -39,10 +39,11 @@ typedef struct {
 // Cria a arvore B+ utilizando os funcionarios existentes na base
 void criar_arvore_b_mais(FILE *arq_base, int nFunc);
 
-// Insere um funcionario na arvore B+
-void inserir_b_mais();
-
+// Insere um funcionario na arvore B+ (func = registro a inserir; os tres FILE* sao
+// os arquivos de metadados, de indice e de dados, ja abertos em modo "wb+" ou "rb+")
+void inserir_b_mais(TFunc *func, FILE *arq_meta, FILE *arq_indice, FILE *arq_dados);
 // Busca um funcionario pelo codigo
+
 void buscar_b_mais();
 
 // Remove um funcionario pelo codigo
