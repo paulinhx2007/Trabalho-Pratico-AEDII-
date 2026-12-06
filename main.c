@@ -35,7 +35,7 @@ int menu(){
     printf("\nDigite 11 para ordenar a base de dados utilizando o metodo insertion sort em disco. ");
     printf("\nDigite 12 para criar Arvore B+ de prefixo simples. ");
     printf("\nDigite 13 para buscar um funcionario na Arvore B+. ");
-
+    printf("\nDigite 14 para remover um funcionario da Arvore B+. ");
 
     printf("\nDigite -1 para sair: ");
     scanf("%d", &op);
@@ -194,7 +194,7 @@ int main(){
                     imprime_base_dados_funcionarios(fi,nFunc);
                     fclose(fi);
                 }else printf("Particoes nao foram criadas, crie as particoes utilizando as opcoes 5 ou 6 do menu!!!\n");
-                break;   
+                break;
             case (10):
                 //cria árvore binária em memória utilizando o arquivo de índice primário ordenado
                 if(crioubase==1){
@@ -264,6 +264,18 @@ int main(){
                 }
                     fechar_arquivos_b_mais(m, i, d);
                     }else printf("Arvore B+ inexistente, crie utilizando a opcao 12 do menu!!!\n");
+                break;
+
+                case (14):
+                // Verifica se a Arvore B+ foi criada
+                if (criouarvorebmais == 1) {
+
+                    // Chama a funcao de remocaoã
+                    remover_b_mais();
+
+                } else {
+                    printf("Arvore B+ inexistente, crie utilizando a opcao 12 do menu!!!\n");
+                }
                 break;
                 }
         op = menu();

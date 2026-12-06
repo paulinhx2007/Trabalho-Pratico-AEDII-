@@ -70,8 +70,8 @@ void criar_arvore_b_mais(FILE *arq_base, int nFunc) {
         return;
     }
         // Recomeca a arvore do zero
-    apagar_arquivos_b_mais();  
-    
+    apagar_arquivos_b_mais();
+
     // Abre os tres arquivos utilizados pela Arvore B+
     abrir_arquivos_b_mais(&arq_meta, &arq_indice, &arq_dados);
     // Verifica se todos os arquivos foram abertos corretamente
@@ -490,9 +490,887 @@ TFunc *buscar_b_mais(int cod, const char *nome, FILE *arq_meta, FILE *arq_indice
 }
 
 // Remocao de funcionarios (parte do colega)
-void remover_b_mais() {
+/* ======================================================================
+   REMOCAO NA ARVORE B+
+   ====================================================================== */
+
+// Retorna o offset do filho de acordo com sua posicao no no de indice
+static long obter_filho_remocao(TNoIndice *no, int pos) { //restringe a utilização da função a esse arquivo .c. long: representa o endereço (offset) do filho no arquivo binário. TNoIndice *no: recebe o nó interno. int pos: indica a posição do filho desejado.
+    if (pos == 0)
+        return no->p0;
+
+    return no->ponteiros[pos - 1];
+}
+// Localiza a posicao de um filho dentro do no pai
+static int localizar_filho_remocao(TNoIndice *pai, long filho) {
+
+    // Percorre todos os filhos do no pai
+    for (int i = 0; i <= pai->m; i++) {
+
+        // Verifica se o endereco corresponde ao filho procurado
+        if (obter_filho_remocao(pai, i) == filho)
+            return i;
+    }
+
+    // Retorna -1 caso o filho nao seja encontrado
+    return -1;
+}
+// Localiza a folha correspondente a chave que sera removida
+static long localizar_folha_remocao(TMetadados *meta,
+                                   FILE *arq_indice,
+                                   const char *chave) {
+
+    // Comeca pela raiz da arvore
+    long atual = meta->raiz;
+    int atual_e_folha = meta->raiz_e_folha;
+
+    // Verifica se a arvore esta vazia
+    if (atual == PONTEIRO_NULO)
+        return PONTEIRO_NULO;
+
+    // Percorre os nos de indice ate encontrar uma folha
+    while (!atual_e_folha) {
+
+        TNoIndice no;
+
+        // Le o no de indice atual
+        if (!ler_indice(arq_indice, atual, &no))
+            return PONTEIRO_NULO;
+
+        int i = 0;
+
+        // Compara a chave com os separadores
+        while (i < no.m && strcmp(chave, no.chaves[i]) >= 0)
+            i++;
+
+        // Desce para o filho correspondente
+        atual = obter_filho_remocao(&no, i);
+        atual_e_folha = no.folha;
+    }
+
+    // Retorna o endereco da folha localizada
+    return atual;
+}
+// Localiza a posicao do funcionario dentro da folha
+static int localizar_registro_remocao(TNoDados *folha,
+                                     const char *chave) {
+
+    char chave_reg[TAM_SEPARADOR];
+
+    // Percorre os registros existentes na folha
+    for (int i = 0; i < folha->m; i++) {
+
+        // Obtem a chave do funcionario atual
+        obter_chave_b_mais(&folha->registros[i], chave_reg);
+
+        // Verifica se a chave corresponde a procurada
+        if (strcmp(chave, chave_reg) == 0)
+            return i;
+    }
+
+    // Funcionario nao encontrado
+    return -1;
+}
+// Remove um registro da folha e reorganiza o vetor
+static void remover_registro_folha(TNoDados *folha, int pos) {
+
+    // Desloca os registros seguintes para a esquerda
+    for (int i = pos; i < folha->m - 1; i++) {
+        folha->registros[i] = folha->registros[i + 1];
+    }
+
+    // Diminui a quantidade de registros da folha
+    folha->m--;
+
+    // Limpa a ultima posicao que ficou desocupada
+    memset(&folha->registros[folha->m], 0, sizeof(TFunc));
+}
+// Atualiza o separador entre duas folhas consecutivas
+static void atualizar_separador_remocao(TNoIndice *pai,
+                                      int pos,
+                                      TNoDados *esq,
+                                      TNoDados *dir) {
+
+    char max_esq[TAM_SEPARADOR];
+    char min_dir[TAM_SEPARADOR];
+
+    // Obtem a maior chave da folha esquerda
+    obter_chave_b_mais(&esq->registros[esq->m - 1], max_esq);
+
+    // Obtem a menor chave da folha direita
+    obter_chave_b_mais(&dir->registros[0], min_dir);
+
+    // Recalcula o separador utilizando prefixo simples
+    separador_prefixo(max_esq, min_dir, pai->chaves[pos]);
+}
+// Redistribui um registro do irmao esquerdo para a folha atual
+static void emprestar_esquerda_folha(TNoDados *folha,
+                                    TNoDados *esq,
+                                    TNoIndice *pai,
+                                    int pos) {
+
+    // Abre espaco no inicio da folha atual
+    for (int i = folha->m; i > 0; i--) {
+        folha->registros[i] = folha->registros[i - 1];
+    }
+
+    // Recebe o ultimo registro do irmao esquerdo
+    folha->registros[0] = esq->registros[esq->m - 1];
+
+    // Aumenta a quantidade de registros da folha atual
+    folha->m++;
+
+    // Remove o registro emprestado do irmao esquerdo
+    remover_registro_folha(esq, esq->m - 1);
+
+    // Atualiza o separador no no pai
+    atualizar_separador_remocao(pai, pos - 1, esq, folha);
+}
+// Redistribui um registro do irmao direito para a folha atual
+static void emprestar_direita_folha(TNoDados *folha,
+                                   TNoDados *dir,
+                                   TNoIndice *pai,
+                                   int pos) {
+
+    // Recebe o primeiro registro do irmao direito
+    folha->registros[folha->m] = dir->registros[0];
+
+    // Aumenta a quantidade de registros da folha atual
+    folha->m++;
+
+    // Remove o registro emprestado do irmao direito
+    remover_registro_folha(dir, 0);
+
+    // Atualiza o separador no no pai
+    atualizar_separador_remocao(pai, pos, folha, dir);
+}
+// Concatena duas folhas, mantendo a folha esquerda
+static void concatenar_folhas_remocao(TNoDados *esq,
+                                      TNoDados *dir) {
+
+    // Copia os registros da folha direita para a esquerda
+    for (int i = 0; i < dir->m; i++) {
+        esq->registros[esq->m + i] = dir->registros[i];
+    }
+
+    // Atualiza a quantidade total de registros
+    esq->m += dir->m;
+
+    // Atualiza o encadeamento das folhas
+    esq->prox = dir->prox;
+}
+// Remove um separador e seu ponteiro direito do no de indice
+static void remover_separador_indice(TNoIndice *no, int pos) {
+
+    // Desloca as chaves e os ponteiros para a esquerda
+    for (int i = pos; i < no->m - 1; i++) {
+
+        memcpy(no->chaves[i],
+               no->chaves[i + 1],
+               TAM_SEPARADOR);
+
+        no->ponteiros[i] = no->ponteiros[i + 1];
+    }
+
+    // Diminui a quantidade de chaves do no
+    no->m--;
+
+    // Limpa a ultima chave desocupada
+    memset(no->chaves[no->m], 0, TAM_SEPARADOR);
+
+    // Invalida o ultimo ponteiro desocupado
+    no->ponteiros[no->m] = PONTEIRO_NULO;
+}
+// Redistribui uma chave do irmao esquerdo entre nos internos
+static void emprestar_esquerda_indice(TNoIndice *no,
+                                     TNoIndice *esq,
+                                     TNoIndice *pai,
+                                     int pos) {
+
+    // Abre espaco para a nova chave e o novo ponteiro
+    for (int i = no->m; i > 0; i--) {
+        memcpy(no->chaves[i],
+               no->chaves[i - 1],
+               TAM_SEPARADOR);
+
+        no->ponteiros[i] = no->ponteiros[i - 1];
+    }
+
+    // Desce o separador do pai para o no atual
+    memcpy(no->chaves[0],
+           pai->chaves[pos - 1],
+           TAM_SEPARADOR);
+
+    // Reorganiza os ponteiros dos filhos
+    no->ponteiros[0] = no->p0;
+    no->p0 = esq->ponteiros[esq->m - 1];
+
+    // Sobe a ultima chave do irmao esquerdo para o pai
+    memcpy(pai->chaves[pos - 1],
+           esq->chaves[esq->m - 1],
+           TAM_SEPARADOR);
+
+    // Aumenta a quantidade de chaves do no atual
+    no->m++;
+
+    // Remove a chave e o ponteiro transferidos do irmao
+    remover_separador_indice(esq, esq->m - 1);
+}
+// Redistribui uma chave do irmao direito entre nos internos
+static void emprestar_direita_indice(TNoIndice *no,
+                                    TNoIndice *dir,
+                                    TNoIndice *pai,
+                                    int pos) {
+
+    // Desce o separador do pai para o final do no atual
+    memcpy(no->chaves[no->m],
+           pai->chaves[pos],
+           TAM_SEPARADOR);
+
+    // Transfere o primeiro filho do irmao direito
+    no->ponteiros[no->m] = dir->p0;
+
+    // Sobe a primeira chave do irmao direito para o pai
+    memcpy(pai->chaves[pos],
+           dir->chaves[0],
+           TAM_SEPARADOR);
+
+    // Aumenta a quantidade de chaves do no atual
+    no->m++;
+
+    // Atualiza o primeiro filho do irmao direito
+    dir->p0 = dir->ponteiros[0];
+
+    // Remove a chave e a referencia redundante
+    remover_separador_indice(dir, 0);
+}
+// Concatena dois nos internos, mantendo o no esquerdo
+static void concatenar_indices_remocao(TNoIndice *esq,
+                                       TNoIndice *dir,
+                                       TNoIndice *pai,
+                                       int pos) {
+
+    // Desce o separador do pai para o no esquerdo
+    memcpy(esq->chaves[esq->m],
+           pai->chaves[pos],
+           TAM_SEPARADOR);
+
+    // Incorpora o primeiro filho do no direito
+    esq->ponteiros[esq->m] = dir->p0;
+
+    // Contabiliza o separador recebido do pai
+    esq->m++;
+
+    // Copia as chaves e os ponteiros do no direito
+    for (int i = 0; i < dir->m; i++) {
+
+        memcpy(esq->chaves[esq->m + i],
+               dir->chaves[i],
+               TAM_SEPARADOR);
+
+        esq->ponteiros[esq->m + i] = dir->ponteiros[i];
+    }
+
+    // Atualiza a quantidade total de chaves
+    esq->m += dir->m;
+
+    // Remove o separador e o ponteiro direito do pai
+    remover_separador_indice(pai, pos);
 }
 
+// Atualiza o endereco do pai de todos os filhos de um no
+static int atualizar_pais_remocao(FILE *arq_indice,
+                                  FILE *arq_dados,
+                                  TNoIndice *no,
+                                  long no_off) {
+
+    // Percorre todos os filhos do no de indice
+    for (int i = 0; i <= no->m; i++) {
+
+        // Obtem o endereco do filho
+        long filho = obter_filho_remocao(no, i);
+
+        // Atualiza o endereco do pai do filho
+        if (!atualizar_pai(arq_indice,
+                           arq_dados,
+                           filho,
+                           no->folha,
+                           no_off)) {
+            return 0;
+        }
+    }
+
+    // Todos os pais foram atualizados com sucesso
+    return 1;
+}
+// Reduz a altura da arvore quando a raiz interna fica vazia
+static int reduzir_raiz_remocao(TMetadados *meta,
+                                TNoIndice *raiz,
+                                FILE *arq_meta,
+                                FILE *arq_indice,
+                                FILE *arq_dados) {
+
+    // Verifica se a raiz ainda possui chaves
+    if (raiz->m != 0)
+        return 1;
+
+    // Atualiza o pai da nova raiz
+    if (!atualizar_pai(arq_indice,
+                       arq_dados,
+                       raiz->p0,
+                       raiz->folha,
+                       PONTEIRO_NULO)) {
+        return 0;
+    }
+
+    // O unico filho passa a ser a nova raiz
+    meta->raiz = raiz->p0;
+
+    // Identifica o tipo da nova raiz
+    meta->raiz_e_folha = raiz->folha;
+
+    // Diminui a altura da arvore
+    meta->altura--;
+
+    // Grava os metadados atualizados no disco
+    return escrever_metadados(arq_meta, meta);
+}
+// Controla o rebalanceamento dos nos internos
+static int rebalancear_indice_remocao(TMetadados *meta,
+                                      FILE *arq_meta,
+                                      FILE *arq_indice,
+                                      FILE *arq_dados,
+                                      long no_off) {
+
+    TNoIndice no;
+
+    // Le o no interno que perdeu uma chave
+    if (!ler_indice(arq_indice, no_off, &no))
+        return 0;
+
+    // Verifica se o no atual e a raiz
+    if (no_off == meta->raiz) {
+
+        // Se a raiz ficou vazia, reduz a altura
+        if (no.m == 0)
+            return reduzir_raiz_remocao(meta,
+                                        &no,
+                                        arq_meta,
+                                        arq_indice,
+                                        arq_dados);
+
+        // A raiz pode possuir menos de d chaves
+        return 1;
+    }
+
+    // Verifica se o no possui a quantidade minima
+    if (no.m >= ORDEM_B_MAIS)
+        return 1;
+
+     // Declara o pai e os irmaos do no atual
+    TNoIndice pai, esq, dir;
+
+    // Obtem o endereco do pai
+    long pai_off = no.pai;
+
+    // Verifica se o pai existe
+    if (pai_off == PONTEIRO_NULO)
+        return 0;
+
+    // Le o no pai no disco
+    if (!ler_indice(arq_indice, pai_off, &pai))
+        return 0;
+
+    // Localiza a posicao do no atual dentro do pai
+    int pos = localizar_filho_remocao(&pai, no_off);
+
+    if (pos == -1)
+        return 0;
+
+    // Inicializa os enderecos dos irmaos
+    long esq_off = PONTEIRO_NULO;
+    long dir_off = PONTEIRO_NULO;
+
+    // Verifica se existe irmao esquerdo
+    if (pos > 0)
+        esq_off = obter_filho_remocao(&pai, pos - 1);
+
+    // Verifica se existe irmao direito
+    if (pos < pai.m)
+        dir_off = obter_filho_remocao(&pai, pos + 1);
+
+     // Verifica se existe irmao esquerdo
+    if (esq_off != PONTEIRO_NULO) {
+
+        // Le o irmao esquerdo no disco
+        if (!ler_indice(arq_indice, esq_off, &esq))
+            return 0;
+
+        // Verifica se o irmao pode emprestar uma chave
+        if (esq.m > ORDEM_B_MAIS) {
+
+            // Realiza a redistribuicao
+            emprestar_esquerda_indice(&no, &esq, &pai, pos);
+
+            // Atualiza o pai do filho transferido
+            if (!atualizar_pai(arq_indice,
+                               arq_dados,
+                               no.p0,
+                               no.folha,
+                               no_off))
+                return 0;
+
+            // Grava o no atual
+            if (!escrever_indice(arq_indice, no_off, &no))
+                return 0;
+
+            // Grava o irmao esquerdo
+            if (!escrever_indice(arq_indice, esq_off, &esq))
+                return 0;
+
+            // Grava o pai com o separador atualizado
+            if (!escrever_indice(arq_indice, pai_off, &pai))
+                return 0;
+
+            // Rebalanceamento concluido
+            return 1;
+        }
+    }
+
+       // Verifica se existe irmao direito
+    if (dir_off != PONTEIRO_NULO) {
+
+        // Le o irmao direito no disco
+        if (!ler_indice(arq_indice, dir_off, &dir))
+            return 0;
+
+        // Verifica se o irmao pode emprestar uma chave
+        if (dir.m > ORDEM_B_MAIS) {
+
+            // Realiza a redistribuicao
+            emprestar_direita_indice(&no, &dir, &pai, pos);
+
+            // Atualiza o pai do filho transferido
+            if (!atualizar_pai(arq_indice,
+                               arq_dados,
+                               no.ponteiros[no.m - 1],
+                               no.folha,
+                               no_off))
+                return 0;
+
+            // Grava o no atual
+            if (!escrever_indice(arq_indice, no_off, &no))
+                return 0;
+
+            // Grava o irmao direito
+            if (!escrever_indice(arq_indice, dir_off, &dir))
+                return 0;
+
+            // Grava o pai com o separador atualizado
+            if (!escrever_indice(arq_indice, pai_off, &pai))
+                return 0;
+
+            // Rebalanceamento concluido
+            return 1;
+        }
+    }
+
+        // Nenhum dos irmaos pode emprestar uma chave
+    // Verifica se existe irmao esquerdo
+    if (esq_off != PONTEIRO_NULO) {
+
+        // Concatena o no atual com o irmao esquerdo
+        concatenar_indices_remocao(&esq, &no, &pai, pos - 1);
+
+        // Atualiza os pais dos filhos do no resultante
+        if (!atualizar_pais_remocao(arq_indice,
+                                    arq_dados,
+                                    &esq,
+                                    esq_off))
+            return 0;
+
+        // Grava o no resultante da concatenacao
+        if (!escrever_indice(arq_indice, esq_off, &esq))
+            return 0;
+
+    } else if (dir_off != PONTEIRO_NULO) {
+
+        // Concatena o no atual com o irmao direito
+        concatenar_indices_remocao(&no, &dir, &pai, pos);
+
+        // Atualiza os pais dos filhos do no resultante
+        if (!atualizar_pais_remocao(arq_indice,
+                                    arq_dados,
+                                    &no,
+                                    no_off))
+            return 0;
+
+        // Grava o no resultante da concatenacao
+        if (!escrever_indice(arq_indice, no_off, &no))
+            return 0;
+
+    } else {
+
+        // Nao existem irmaos para concatenar
+        return 0;
+    }
+
+    // Grava o pai apos a remocao do separador
+    if (!escrever_indice(arq_indice, pai_off, &pai))
+        return 0;
+
+    // Verifica recursivamente o rebalanceamento do pai
+    // A função chama a si mesma, mas agora utilizando o endereço do pai.
+    return rebalancear_indice_remocao(meta,
+                                     arq_meta,
+                                     arq_indice,
+                                     arq_dados,
+                                     pai_off);
+}
+
+// Controla o rebalanceamento dos nos folhas
+static int rebalancear_folha_remocao(TMetadados *meta,
+                                    FILE *arq_meta,
+                                    FILE *arq_indice,
+                                    FILE *arq_dados,
+                                    long folha_off) {
+
+    TNoDados folha;
+
+    // Le a folha que perdeu um registro
+    if (!ler_dados(arq_dados, folha_off, &folha))
+        return 0;
+
+    // Verifica se a folha e a propria raiz
+    if (meta->raiz_e_folha && folha_off == meta->raiz)
+        return 1;
+
+    // Verifica se a folha possui a quantidade minima
+    if (folha.m >= ORDEM_B_MAIS)
+        return 1;
+
+    // Declara o pai e os irmaos da folha atual
+    TNoIndice pai;
+    TNoDados esq, dir;
+
+    // Obtem o endereco do pai
+    long pai_off = folha.pai;
+
+    // Verifica se o pai existe
+    if (pai_off == PONTEIRO_NULO)
+        return 0;
+
+    // Le o no pai no disco
+    if (!ler_indice(arq_indice, pai_off, &pai))
+        return 0;
+
+    // Localiza a posicao da folha dentro do pai
+    int pos = localizar_filho_remocao(&pai, folha_off);
+
+    if (pos == -1)
+        return 0;
+
+    // Inicializa os enderecos dos irmaos
+    long esq_off = PONTEIRO_NULO;
+    long dir_off = PONTEIRO_NULO;
+
+    // Verifica se existe irmao esquerdo
+    if (pos > 0)
+        esq_off = obter_filho_remocao(&pai, pos - 1);
+
+    // Verifica se existe irmao direito
+    if (pos < pai.m)
+        dir_off = obter_filho_remocao(&pai, pos + 1);
+
+        // Verifica se existe irmao esquerdo
+    if (esq_off != PONTEIRO_NULO) {
+
+        // Le a folha esquerda no disco
+        if (!ler_dados(arq_dados, esq_off, &esq))
+            return 0;
+
+        // Verifica se o irmao pode emprestar um registro
+        if (esq.m > ORDEM_B_MAIS) {
+
+            // Realiza a redistribuicao
+            emprestar_esquerda_folha(&folha, &esq, &pai, pos);
+
+            // Grava a folha atual
+            if (!escrever_dados(arq_dados, folha_off, &folha))
+                return 0;
+
+            // Grava a folha esquerda
+            if (!escrever_dados(arq_dados, esq_off, &esq))
+                return 0;
+
+            // Grava o pai com o separador atualizado
+            if (!escrever_indice(arq_indice, pai_off, &pai))
+                return 0;
+
+            // Rebalanceamento concluido
+            return 1;
+        }
+    }
+
+    // Verifica se existe irmao direito
+    if (dir_off != PONTEIRO_NULO) {
+
+        // Le a folha direita no disco
+        if (!ler_dados(arq_dados, dir_off, &dir))
+            return 0;
+
+        // Verifica se o irmao pode emprestar um registro
+        if (dir.m > ORDEM_B_MAIS) {
+
+            // Realiza a redistribuicao
+            emprestar_direita_folha(&folha, &dir, &pai, pos);
+
+            // Grava a folha atual
+            if (!escrever_dados(arq_dados, folha_off, &folha))
+                return 0;
+
+            // Grava a folha direita
+            if (!escrever_dados(arq_dados, dir_off, &dir))
+                return 0;
+
+            // Grava o pai com o separador atualizado
+            if (!escrever_indice(arq_indice, pai_off, &pai))
+                return 0;
+
+            // Rebalanceamento concluido
+            return 1;
+        }
+    }
+
+       // Nenhum dos irmaos pode emprestar um registro
+    if (esq_off != PONTEIRO_NULO) {
+
+        // Concatena a folha atual com a folha esquerda
+        concatenar_folhas_remocao(&esq, &folha);
+
+        // Remove o separador e o ponteiro direito do pai
+        remover_separador_indice(&pai, pos - 1);
+
+        // Grava a folha resultante
+        if (!escrever_dados(arq_dados, esq_off, &esq))
+            return 0;
+
+    } else if (dir_off != PONTEIRO_NULO) {
+
+        // Concatena a folha atual com a folha direita
+        concatenar_folhas_remocao(&folha, &dir);
+
+        // Remove o separador e o ponteiro direito do pai
+        remover_separador_indice(&pai, pos);
+
+        // Grava a folha resultante
+        if (!escrever_dados(arq_dados, folha_off, &folha))
+            return 0;
+
+    } else {
+
+        // Nao existem irmaos para concatenar
+        return 0;
+    }
+
+    // Grava o pai apos a remocao do separador
+    if (!escrever_indice(arq_indice, pai_off, &pai))
+        return 0;
+
+    // Verifica se o pai necessita de rebalanceamento
+    return rebalancear_indice_remocao(meta,
+                                     arq_meta,
+                                     arq_indice,
+                                     arq_dados,
+                                     pai_off);
+}
+// Remove um funcionario da Arvore B+
+void remover_b_mais() {
+
+    // Ponteiros para os arquivos da arvore
+    FILE *arq_meta = NULL;
+    FILE *arq_indice = NULL;
+    FILE *arq_dados = NULL;
+
+    // Estruturas utilizadas na remocao
+    TMetadados meta;
+    TNoDados folha;
+    TFunc func;
+
+    // Chave do funcionario procurado
+    char chave[TAM_SEPARADOR];
+
+    // Endereco da folha no disco
+    long folha_off;
+
+    // Posicao do funcionario dentro da folha
+    int pos;
+
+    // Abre os arquivos existentes da Arvore B+
+    arq_meta = fopen(ARQ_META_B_MAIS, "rb+");
+    arq_indice = fopen(ARQ_INDICE_B_MAIS, "rb+");
+    arq_dados = fopen(ARQ_DADOS_B_MAIS, "rb+");
+
+    // Verifica se os arquivos foram abertos corretamente
+    if (arq_meta == NULL || arq_indice == NULL || arq_dados == NULL) {
+
+        printf("Erro ao abrir os arquivos da Arvore B+.\n");
+
+        // Fecha os arquivos que foram abertos
+        if (arq_meta != NULL)
+            fclose(arq_meta);
+
+        if (arq_indice != NULL)
+            fclose(arq_indice);
+
+        if (arq_dados != NULL)
+            fclose(arq_dados);
+
+        return;
+    }
+    // Posiciona no inicio do arquivo de metadados
+    rewind(arq_meta);
+
+    // Le os metadados da Arvore B+
+    if (fread(&meta, sizeof(TMetadados), 1, arq_meta) != 1) {
+
+        printf("Erro ao ler os metadados da Arvore B+.\n");
+
+        // Fecha os arquivos
+        fclose(arq_meta);
+        fclose(arq_indice);
+        fclose(arq_dados);
+
+        return;
+    }
+        // Verifica se a arvore esta vazia
+    if (meta.raiz == PONTEIRO_NULO) {
+
+        printf("A Arvore B+ esta vazia.\n");
+
+        // Fecha os arquivos
+        fclose(arq_meta);
+        fclose(arq_indice);
+        fclose(arq_dados);
+
+        return;
+    }
+        // Inicializa a estrutura do funcionario
+    memset(&func, 0, sizeof(TFunc));
+
+    // Solicita a chave do funcionario
+#if CHAVE_B_MAIS_USA_NOME
+    printf("Digite o nome do funcionario a remover: ");
+
+    if (scanf(" %199[^\n]", func.nome) != 1) {
+#else
+    printf("Digite o codigo do funcionario a remover: ");
+
+    if (scanf("%d", &func.cod) != 1) {
+#endif
+        printf("Chave invalida.\n");
+
+        // Fecha os arquivos
+        fclose(arq_meta);
+        fclose(arq_indice);
+        fclose(arq_dados);
+
+        return;
+    }
+
+    // Converte a chave para o formato utilizado na arvore
+    obter_chave_b_mais(&func, chave);
+
+        // Localiza a folha que pode conter o funcionario
+    folha_off = localizar_folha_remocao(&meta,
+                                       arq_indice,
+                                       chave);
+
+    // Verifica se a folha foi localizada
+    if (folha_off == PONTEIRO_NULO) {
+
+        printf("Nao foi possivel localizar a folha.\n");
+
+        // Fecha os arquivos
+        fclose(arq_meta);
+        fclose(arq_indice);
+        fclose(arq_dados);
+
+        return;
+    }
+
+        // Le a folha localizada no arquivo de dados
+    if (!ler_dados(arq_dados, folha_off, &folha)) {
+
+        printf("Erro ao ler a folha da Arvore B+.\n");
+
+        // Fecha os arquivos
+        fclose(arq_meta);
+        fclose(arq_indice);
+        fclose(arq_dados);
+
+        return;
+    }
+       // Localiza o funcionario dentro da folha
+    pos = localizar_registro_remocao(&folha, chave);
+
+    // Verifica se o funcionario foi encontrado
+    if (pos == -1) {
+
+        printf("Funcionario nao encontrado na Arvore B+.\n");
+
+        // Fecha os arquivos
+        fclose(arq_meta);
+        fclose(arq_indice);
+        fclose(arq_dados);
+
+        return;
+    }
+       // Desloca os registros posteriores uma posicao para a esquerda
+    for (int i = pos; i < folha.m - 1; i++) {
+        folha.registros[i] = folha.registros[i + 1];
+    }
+
+    // Diminui a quantidade de registros da folha
+    folha.m--;
+
+        // Grava a folha modificada no arquivo de dados
+    if (!escrever_dados(arq_dados, folha_off, &folha)) {
+
+        printf("Erro ao gravar a folha da Arvore B+.\n");
+
+        // Fecha os arquivos
+        fclose(arq_meta);
+        fclose(arq_indice);
+        fclose(arq_dados);
+
+        return;
+    }
+
+        // Verifica a necessidade de rebalanceamento da folha
+    if (!rebalancear_folha_remocao(&meta,
+                                  arq_meta,
+                                  arq_indice,
+                                  arq_dados,
+                                  folha_off)) {
+
+        printf("Erro no rebalanceamento da Arvore B+.\n");
+
+        // Fecha os arquivos
+        fclose(arq_meta);
+        fclose(arq_indice);
+        fclose(arq_dados);
+
+        return;
+    }
+       // Fecha os arquivos da Arvore B+
+    fclose(arq_meta);
+    fclose(arq_indice);
+    fclose(arq_dados);
+
+    // Informa que a remocao foi realizada com sucesso
+    printf("Funcionario removido com sucesso da Arvore B+.\n");
+}
 // Impressao da arvore (parte do colega)
 void imprimir_arvore_b_mais() {
 }
