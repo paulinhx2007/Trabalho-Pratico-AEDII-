@@ -34,6 +34,7 @@ int menu(){
     printf("\nDigite 10 para criar arvores binarias em memoria interna e externa.");
     printf("\nDigite 11 para ordenar a base de dados utilizando o metodo insertion sort em disco. ");
     printf("\nDigite 12 para criar Arvore B+ de prefixo simples. ");
+    printf("\nDigite 13 para buscar um funcionario na Arvore B+. ");
 
 
     printf("\nDigite -1 para sair: ");
@@ -81,8 +82,7 @@ int main(){
     Lista  * nomes = NULL;
 
     TPilha **vetPilhas = NULL;
-    int crioubase = 0, crioulistadenomes = 0, criouparticoes = 0, crioupilhas = 0;
-
+    int crioubase = 0, crioulistadenomes = 0, criouparticoes = 0, crioupilhas = 0, criouarvorebmais = 0;
     //ponteiro para salvar o início da lista de nomes
     Lista *prox = NULL;
     int *vetTopo = NULL;
@@ -241,14 +241,31 @@ int main(){
                 }else printf("Base de dados inexistente para ser ordenada, crie utilizando a opcao 1 do menu!!!\n");
                 break;
             case (12):
-                printf("Metodo a ser implementado na parte II do trabalho.\n");
                 if(crioubase==1){
-                    ;//criar_arvore_B+();
-                }else printf("Base de dados inexistente para ser ordenada, crie utilizando a opcao 1 do menu!!!\n");
+                criar_arvore_b_mais(arq, nFunc);
+                criouarvorebmais = 1;
+                }else printf("Base de dados inexistente, crie utilizando a opcao 1 do menu!!!\n");
                 break;
-            default:
-                printf("\nOpcao invalida!");
-        }
+            case (13):
+                if(criouarvorebmais==1){
+                int cod;
+                printf("Informe o codigo do funcionario procurado: ");
+                scanf("%d", &cod);
+
+                 FILE *m, *i, *d;
+                abrir_arquivos_b_mais(&m, &i, &d);   // ver aviso abaixo
+
+                TFunc *f = buscar_b_mais(cod, NULL, m, i, d);
+                if (f != NULL) {
+                        imprime_funcionario(f);
+                        free(f);
+                    } else {
+                        printf("Funcionario com codigo %d nao encontrado.\n", cod);
+                }
+                    fechar_arquivos_b_mais(m, i, d);
+                    }else printf("Arvore B+ inexistente, crie utilizando a opcao 12 do menu!!!\n");
+                break;
+                }
         op = menu();
     }
 
