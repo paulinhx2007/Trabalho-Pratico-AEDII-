@@ -70,8 +70,8 @@ void criar_arvore_b_mais(FILE *arq_base, int nFunc) {
         return;
     }
         // Recomeca a arvore do zero
-    apagar_arquivos_b_mais();  
-    
+    apagar_arquivos_b_mais();
+
     // Abre os tres arquivos utilizados pela Arvore B+
     abrir_arquivos_b_mais(&arq_meta, &arq_indice, &arq_dados);
     // Verifica se todos os arquivos foram abertos corretamente
@@ -1207,9 +1207,9 @@ void remover_b_mais() {
     int pos;
 
     // Abre os arquivos existentes da Arvore B+
-    arq_meta = fopen("TMetadados.dat", "rb+");
-    arq_indice = fopen("TNoIndice.dat", "rb+");
-    arq_dados = fopen("TNoDados.dat", "rb+");
+    arq_meta = fopen(ARQ_META_B_MAIS, "rb+");
+    arq_indice = fopen(ARQ_INDICE_B_MAIS, "rb+");
+    arq_dados = fopen(ARQ_DADOS_B_MAIS, "rb+");
 
     // Verifica se os arquivos foram abertos corretamente
     if (arq_meta == NULL || arq_indice == NULL || arq_dados == NULL) {
