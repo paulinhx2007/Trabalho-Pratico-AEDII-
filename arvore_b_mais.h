@@ -44,12 +44,19 @@ void criar_arvore_b_mais(FILE *arq_base, int nFunc);
 void inserir_b_mais(TFunc *func, FILE *arq_meta, FILE *arq_indice, FILE *arq_dados);
 // Busca um funcionario pelo codigo
 
-void buscar_b_mais();
+TFunc *buscar_b_mais(int cod, const char *nome, FILE *arq_meta, FILE *arq_indice, FILE *arq_dados);
 
 // Remove um funcionario pelo codigo
 void remover_b_mais();
 
 // Imprime a estrutura da arvore B+
 void imprimir_arvore_b_mais();
+
+// Abre os tres arquivos da Arvore B+ (sem apagar o que ja existe)
+void abrir_arquivos_b_mais(FILE **arq_meta, FILE **arq_indice, FILE **arq_dados);
+// Fecha os tres arquivos da Arvore B+
+void fechar_arquivos_b_mais(FILE *arq_meta, FILE *arq_indice, FILE *arq_dados);
+// Registra a ordem da arvore
+void inicializar_arvore_b_mais(int ordem);
 
 #endif // Encerra a protecao contra inclusao multipla
