@@ -1550,4 +1550,3 @@ void imprimir_arvore_b_mais() {
         arq_dados
     );
 }
-}
