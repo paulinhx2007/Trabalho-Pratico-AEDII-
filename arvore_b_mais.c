@@ -1371,6 +1371,183 @@ void remover_b_mais() {
     // Informa que a remocao foi realizada com sucesso
     printf("Funcionario removido com sucesso da Arvore B+.\n");
 }
-// Impressao da arvore (parte do colega)
+
+   
+
+   /* =========================================================
+   IMPRESSAO DA ARVORE B+
+   ========================================================= */
+
+// Funcao auxiliar recursiva para percorrer e imprimir a arvore
+static void imprimir_no_b_mais(
+    FILE *arq_indice,
+    FILE *arq_dados,
+    long pos,
+    int no_e_folha,
+    int nivel
+) {
+    // Indica o nivel atual com espacos
+    for (int i = 0; i < nivel; i++) {
+        printf("    ");
+    }
+
+    // Caso o no atual seja uma folha
+    if (no_e_folha) {
+        TNoDados folha;
+
+        // Le a folha no arquivo de dados
+        if (!ler_dados(arq_dados, pos, &folha)) {
+            printf("Erro ao ler folha na posicao %ld.\n", pos);
+            return;
+        }
+
+        printf("Folha (posicao %ld) - %d funcionario(s):\n",
+               pos, folha.m);
+
+        // Imprime os funcionarios armazenados na folha
+        for (int i = 0; i < folha.m; i++) {
+            for (int j = 0; j <= nivel; j++) {
+                printf("    ");
+            }
+
+            printf("Codigo: %d | Nome: %s | CPF: %s | "
+                   "Nascimento: %s | Salario: %.2f\n",
+                   folha.registros[i].cod,
+                   folha.registros[i].nome,
+                   folha.registros[i].cpf,
+                   folha.registros[i].data_nascimento,
+                   folha.registros[i].salario);
+        }
+
+        return;
+    }
+
+    // Caso o no atual seja um no de indice
+    TNoIndice no;
+
+    // Le o no de indice no arquivo correspondente
+    if (!ler_indice(arq_indice, pos, &no)) {
+        printf("Erro ao ler no de indice na posicao %ld.\n", pos);
+        return;
+    }
+
+    printf("No de indice (posicao %ld) - %d chave(s): ",
+           pos, no.m);
+
+    // Imprime as chaves separadoras do no
+    for (int i = 0; i < no.m; i++) {
+        printf("[%s] ", no.chaves[i]);
+    }
+
+    printf("\n");
+
+    // Percorre todos os filhos do no
+    for (int i = 0; i <= no.m; i++) {
+        long filho;
+
+        // O primeiro filho fica em p0
+        if (i == 0) {
+            filho = no.p0;
+        } else {
+            filho = no.ponteiros[i - 1];
+        }
+
+        // Verifica se o ponteiro do filho e valido
+        if (filho == PONTEIRO_NULO) {
+            continue;
+        }
+
+        // Percorre o filho recursivamente
+        imprimir_no_b_mais(
+            arq_indice,
+            arq_dados,
+            filho,
+            no.folha,
+            nivel + 1
+        );
+    }
+}
+
+// Funcao principal de impressao da Arvore B+
 void imprimir_arvore_b_mais() {
+
+    FILE *arq_meta = NULL;
+    FILE *arq_indice = NULL;
+    FILE *arq_dados = NULL;
+
+    TMetadados meta;
+
+    // Abre os arquivos da Arvore B+
+    abrir_arquivos_b_mais(
+        &arq_meta,
+        &arq_indice,
+        &arq_dados
+    );
+
+    // Verifica se os arquivos foram abertos corretamente
+    if (arq_meta == NULL ||
+        arq_indice == NULL ||
+        arq_dados == NULL) {
+
+        printf("Erro ao abrir os arquivos da Arvore B+.\n");
+
+        fechar_arquivos_b_mais(
+            arq_meta,
+            arq_indice,
+            arq_dados
+        );
+
+        return;
+    }
+
+    // Le os metadados da arvore
+    rewind(arq_meta);
+
+    if (fread(&meta, sizeof(TMetadados), 1, arq_meta) != 1) {
+        printf("Arvore B+ vazia ou metadados inexistentes.\n");
+
+        fechar_arquivos_b_mais(
+            arq_meta,
+            arq_indice,
+            arq_dados
+        );
+
+        return;
+    }
+
+    // Verifica se a arvore esta vazia
+    if (meta.raiz == PONTEIRO_NULO) {
+        printf("Arvore B+ vazia.\n");
+
+        fechar_arquivos_b_mais(
+            arq_meta,
+            arq_indice,
+            arq_dados
+        );
+
+        return;
+    }
+
+    printf("\n========== ARVORE B+ ==========\n");
+    printf("Altura: %d\n", meta.altura);
+    printf("Ordem: %d\n\n", meta.d);
+
+    // Comeca o percurso pela raiz
+    imprimir_no_b_mais(
+        arq_indice,
+        arq_dados,
+        meta.raiz,
+        meta.raiz_e_folha,
+        0
+    );
+
+    printf("\n===============================\n");
+
+    // Fecha os arquivos
+    fechar_arquivos_b_mais(
+        arq_meta,
+        arq_indice,
+        arq_dados
+    );
+}
 }
