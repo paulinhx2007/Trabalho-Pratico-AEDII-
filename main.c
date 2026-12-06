@@ -4,7 +4,7 @@
     de Schildt, H. C Completo e Total. Ed. McGraw-Hill e de Ferraz, I. N. Programação com Arquivos. Editora Manole Ltda
       sobre o problema de funcionários e algoritmos.
 */
-
+#include <stdio.h>
 #include <stdlib.h>
 
 #include "ordenacao_busca.h"
@@ -36,6 +36,7 @@ int menu(){
     printf("\nDigite 12 para criar Arvore B+ de prefixo simples. ");
     printf("\nDigite 13 para buscar um funcionario na Arvore B+. ");
     printf("\nDigite 14 para remover um funcionario da Arvore B+. ");
+	printf("\nDigite 15 para imprimir a Arvore B+. ");
 
     printf("\nDigite -1 para sair: ");
     scanf("%d", &op);
@@ -277,10 +278,19 @@ int main(){
                     printf("Arvore B+ inexistente, crie utilizando a opcao 12 do menu!!!\n");
                 }
                 break;
+
+				case (15):
+                if (criouarvorebmais == 1) {
+                    imprimir_arvore_b_mais();
+                } else {
+                    printf("Arvore B+ inexistente, crie utilizando a opcao 12 do menu!!!\n");
                 }
+                break;
+        }
+
         op = menu();
     }
-
+    		
 	while(nomes!=NULL) {
 		prox = nomes->prox;
 		free(nomes);
