@@ -14,7 +14,42 @@
 #ifndef CHAVE_B_MAIS_USA_NOME
 #define CHAVE_B_MAIS_USA_NOME 0
 #endif
+#define ARQ_META_B_MAIS   "meta_b_mais.dat"
+#define ARQ_INDICE_B_MAIS "indice_b_mais.dat"
+#define ARQ_DADOS_B_MAIS  "dados_b_mais.dat"
 
+static int ordem_b_mais = ORDEM_B_MAIS;
+
+// Abre um arquivo para leitura e escrita; se ainda nao existir, cria vazio
+static FILE *abrir_ou_criar(const char *nome) {
+    FILE *f = fopen(nome, "rb+");       // Existe: abre SEM apagar
+    if (f == NULL)
+        f = fopen(nome, "wb+");         // Nao existe: cria
+    return f;
+}
+
+// Apaga os arquivos antigos (usado so ao CRIAR a arvore do zero)
+static void apagar_arquivos_b_mais(void) {
+    remove(ARQ_META_B_MAIS);
+    remove(ARQ_INDICE_B_MAIS);
+    remove(ARQ_DADOS_B_MAIS);
+}
+
+void abrir_arquivos_b_mais(FILE **arq_meta, FILE **arq_indice, FILE **arq_dados) {
+    *arq_meta   = abrir_ou_criar(ARQ_META_B_MAIS);
+    *arq_indice = abrir_ou_criar(ARQ_INDICE_B_MAIS);
+    *arq_dados  = abrir_ou_criar(ARQ_DADOS_B_MAIS);
+}
+
+void fechar_arquivos_b_mais(FILE *arq_meta, FILE *arq_indice, FILE *arq_dados) {
+    if (arq_meta != NULL)   fclose(arq_meta);
+    if (arq_indice != NULL) fclose(arq_indice);
+    if (arq_dados != NULL)  fclose(arq_dados);
+}
+
+void inicializar_arvore_b_mais(int ordem) {
+    ordem_b_mais = ordem;               // A insercao ja cria os metadados na 1a chamada
+}
 // Cria a Arvore B+ utilizando os funcionarios existentes na base de dados
 void criar_arvore_b_mais(FILE *arq_base, int nFunc) {
 
@@ -34,7 +69,9 @@ void criar_arvore_b_mais(FILE *arq_base, int nFunc) {
         printf("Erro: quantidade de funcionarios invalida.\n");
         return;
     }
-
+        // Recomeca a arvore do zero
+    apagar_arquivos_b_mais();  
+    
     // Abre os tres arquivos utilizados pela Arvore B+
     abrir_arquivos_b_mais(&arq_meta, &arq_indice, &arq_dados);
     // Verifica se todos os arquivos foram abertos corretamente
@@ -389,8 +426,67 @@ void inserir_b_mais(TFunc *func, FILE *arq_meta, FILE *arq_indice, FILE *arq_dad
     }
 }
 
-// Busca de funcionarios (parte do colega)
-void buscar_b_mais() {
+// Busca de funcionarios
+// Retorna uma copia alocada (malloc) do funcionario encontrado, ou NULL se nao existir.
+// O chamador deve dar free() no resultado.
+// Regras nos nos de indice: chave < separador -> esquerda; chave >= separador -> direita.
+// A existencia da chave so e confirmada ao chegar na folha.
+TFunc *buscar_b_mais(int cod, const char *nome, FILE *arq_meta, FILE *arq_indice, FILE *arq_dados) {
+
+    TMetadados meta;                 // Metadados da arvore
+    TNoIndice  no;                   // No de indice atual
+    TNoDados   folha;                // Folha onde a chave deve estar
+    TFunc      alvo;                 // Funcionario "modelo" usado so para gerar a chave de busca
+    char chave[TAM_SEPARADOR];       // Chave procurada
+    char chave_reg[TAM_SEPARADOR];   // Chave de um registro da folha
+
+    if (arq_meta == NULL || arq_indice == NULL || arq_dados == NULL)
+        return NULL;
+
+    // Gera a chave de busca pelo mesmo caminho da insercao (mesmo formato garantido)
+    memset(&alvo, 0, sizeof(TFunc));
+    alvo.cod = cod;
+    if (nome != NULL)
+        strncpy(alvo.nome, nome, sizeof(alvo.nome) - 1);
+    obter_chave_b_mais(&alvo, chave);
+
+    // ---------- 1) Le os metadados para descobrir a raiz ----------
+    if (fseek(arq_meta, 0, SEEK_SET) != 0) return NULL;
+    if (fread(&meta, sizeof(TMetadados), 1, arq_meta) != 1) return NULL;
+    if (meta.raiz == PONTEIRO_NULO) return NULL;        // Arvore vazia
+
+    long atual = meta.raiz;                 // Comeca pela raiz
+    int atual_e_folha = meta.raiz_e_folha;  // 1 se 'atual' ja e uma folha
+
+    // ---------- 2) Desce pelos nos de indice ate chegar a uma folha ----------
+    while (!atual_e_folha) {
+        if (!ler_indice(arq_indice, atual, &no)) return NULL;
+
+        // Conta quantos separadores sao <= chave (igual vai para a direita)
+        int i = 0;
+        while (i < no.m && strcmp(chave, no.chaves[i]) >= 0) i++;
+
+        // Filho 0 = p0; filho i = ponteiros[i-1]
+        atual = (i == 0) ? no.p0 : no.ponteiros[i - 1];
+        atual_e_folha = no.folha;           // Se 'folha' = 1, o filho escolhido e uma folha
+    }
+
+    // ---------- 3) Chegou a folha: so aqui da para confirmar a existencia ----------
+    if (!ler_dados(arq_dados, atual, &folha)) return NULL;
+
+    for (int i = 0; i < folha.m; i++) {
+        obter_chave_b_mais(&folha.registros[i], chave_reg);
+        int cmp = strcmp(chave, chave_reg);
+
+        if (cmp == 0) {                     // Encontrou
+            TFunc *res = (TFunc *) malloc(sizeof(TFunc));
+            if (res == NULL) return NULL;
+            memcpy(res, &folha.registros[i], sizeof(TFunc));
+            return res;
+        }
+        if (cmp < 0) break;                 // Folha ordenada: a chave nao existe
+    }
+    return NULL;                            // Nao encontrado
 }
 
 // Remocao de funcionarios (parte do colega)
