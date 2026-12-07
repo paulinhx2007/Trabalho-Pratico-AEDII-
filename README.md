@@ -185,13 +185,20 @@ Arquivos:
 - arvore_b_mais.h
 - arvore_b_mais.c
 
-Operações:
+Estruturas:
 
-- `criar_arvore_b_mais()`
-- `inserir_b_mais()`
-- `buscar_b_mais()`
-- `remover_b_mais()`
-- `imprimir_arvore_b_mais()`
+- TNoIndice (nós do arquivo de índice)
+- TNoDados (nós do arquivo de dados/folhas)
+- TMetadados (arquivo de controle)
+  
+Operações:
+- criar_arvore_b_mais() -  @Paulo 
+- inserir_b_mais() -  @Mauricio Canda 
+- buscar_b_mais() - @Mateus 
+- remover_b_mais() - Angélica
+- imprimir_arvore_b_mais() - @Heitor Rodrigues
+
+Integrar no main case 12 - @Lucas
 
 ```c
 
