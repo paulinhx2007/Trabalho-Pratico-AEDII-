@@ -201,5 +201,4 @@ Operações:
 - imprimir_arvore_b_mais() - @Heitor
 
 Integrar no main case 12 - @Lucas
-
 ```
