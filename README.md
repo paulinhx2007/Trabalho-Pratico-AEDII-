@@ -15,7 +15,7 @@ Implementação:
 
 - main.c
 
-- particoes.c:
+- particoes.c: @Paulo @Heitor @Lucas
 
 ```c
 int selecao_natural(FILE *arq, Lista *nomes, int M, int nFunc, int n) {
@@ -160,13 +160,15 @@ int selecao_natural(FILE *arq, Lista *nomes, int M, int nFunc, int n) {
 }
 ```
 
-- particoes.h:
+- particoes.h: @Paulo 
 
 ```c
 int selecao_natural(FILE *arq, Lista *nome_arquivos_saida, int M, int nFunc, int n);
 ```
 
-## Intercalação
+## Intercalação 
+
+ @Angélica @Mauricio @Mateus
 
 Funções implementadas:
 
@@ -193,13 +195,11 @@ Estruturas:
   
 Operações:
 - criar_arvore_b_mais() -  @Paulo 
-- inserir_b_mais() -  @Mauricio Canda 
+- inserir_b_mais() -  @Mauricio  
 - buscar_b_mais() - @Mateus 
 - remover_b_mais() - @Angélica
-- imprimir_arvore_b_mais() - @Heitor Rodrigues
+- imprimir_arvore_b_mais() - @Heitor
 
 Integrar no main case 12 - @Lucas
-
-```c
 
 ```
