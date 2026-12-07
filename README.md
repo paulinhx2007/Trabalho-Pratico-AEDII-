@@ -195,7 +195,7 @@ Operações:
 - criar_arvore_b_mais() -  @Paulo 
 - inserir_b_mais() -  @Mauricio Canda 
 - buscar_b_mais() - @Mateus 
-- remover_b_mais() - Angélica
+- remover_b_mais() - @Angélica
 - imprimir_arvore_b_mais() - @Heitor Rodrigues
 
 Integrar no main case 12 - @Lucas
