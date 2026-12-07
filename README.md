@@ -1,3 +1,11 @@
+# Integrantes
+- Angélica de Carvalho Teixeira 
+- Heitor Rodrigues Sabino da Silva 
+- Lucas Sobrosa Rufino 
+- Mateus Almeida Silva 
+- Maurício Francisco Nguedia Canda 
+- Paulo Henrique de Souza Carvalho 
+
 # Trabalho-Pratico-de-AEDII---Parte-1-
 Objetivo: Desenvolver o algoritmo de Geração de Partições utilizando o método de Seleção Natural e Intercalação utilizando Árvores Binárias de Vencedores
 
