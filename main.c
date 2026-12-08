@@ -249,87 +249,26 @@ int main(){
                 break;
             case (13):
                 if (criouarvorebmais == 1) {
-                    int opcaoBusca;
-                    int cod;
-                    char nome[200];
-                    TFunc *f = NULL;
-
-                    printf("\nComo deseja buscar o funcionario?\n");
-                    printf("1 - Buscar pelo codigo\n");
-                    printf("2 - Buscar pelo nome\n");
-                    printf("Escolha uma opcao: ");
-                    scanf("%d", &opcaoBusca);
-
-                    if (opcaoBusca == 1) {
                         FILE *m, *i, *d;
-
+                        TFunc *f;
+                #if CHAVE_B_MAIS_USA_NOME
+                        char nome[200];
+                        printf("Informe o nome (exatamente como gravado): ");
+                        scanf("%*c%199[^\n]", nome);   // %*c descarta o '\n' que sobrou do menu
+                        abrir_arquivos_b_mais(&m, &i, &d);
+                        f = buscar_b_mais(0, nome, m, i, d);
+                #else
+                        int cod;
                         printf("Informe o codigo: ");
                         scanf("%d", &cod);
-
                         abrir_arquivos_b_mais(&m, &i, &d);
-
-                        if (m == NULL || i == NULL || d == NULL) {
-                            printf("Erro ao abrir os arquivos da arvore B+.\n");
-                            fechar_arquivos_b_mais(m, i, d);
-                            break;
-                        }
-
                         f = buscar_b_mais(cod, NULL, m, i, d);
-
+                #endif
+                        if (f != NULL) { imprime_funcionario(f); free(f); }
+                        else printf("Funcionario nao encontrado.\n");
                         fechar_arquivos_b_mais(m, i, d);
-
-                    } else if (opcaoBusca == 2) {
-                        int erroLeitura = 0;
-
-                        printf("Informe o nome exatamente como gravado: ");
-                        scanf(" %199[^\n]", nome);
-
-                        rewind(arq);
-
-                        for (int j = 0; j < nFunc; j++) {
-                            if (fseek(arq, (long) j * tamanho_registro(), SEEK_SET) != 0) {
-                                printf("Erro ao acessar a base de funcionarios.\n");
-                                erroLeitura = 1;
-                                break;
-                            }
-
-                            TFunc *atual = le_funcionario(arq);
-
-                            if (atual == NULL) {
-                                printf("Erro ao ler funcionario da base.\n");
-                                erroLeitura = 1;
-                                break;
-                            }
-
-                            if (strcmp(atual->nome, nome) == 0) {
-                                f = atual;
-                                break;
-                            }
-
-                            free(atual);
-                        }
-
-                        if (erroLeitura) {
-                            break;
-                        }
-
-                    } else {
-                        printf("Opcao de busca invalida.\n");
-                        break;
-                    }
-
-                    if (f != NULL) {
-                        imprime_funcionario(f);
-                        free(f);
-                    } else {
-                        printf("Funcionario nao encontrado.\n");
-                    }
-
-                } else {
-                    printf("Crie a arvore com a opcao 12!\n");
-                }
-
-                break;
+                    } else printf("Crie a arvore com a opcao 12!\n");
+                    break;
 
                 case (14):
                 // Verifica se a Arvore B+ foi criada
