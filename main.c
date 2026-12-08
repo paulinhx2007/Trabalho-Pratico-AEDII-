@@ -248,24 +248,28 @@ int main(){
                 }else printf("Base de dados inexistente, crie utilizando a opcao 1 do menu!!!\n");
                 break;
             case (13):
-                if(criouarvorebmais==1){
-                int cod;
-                printf("Informe o codigo do funcionario procurado: ");
-                scanf("%d", &cod);
-
-                 FILE *m, *i, *d;
-                abrir_arquivos_b_mais(&m, &i, &d);   // ver aviso abaixo
-
-                TFunc *f = buscar_b_mais(cod, NULL, m, i, d);
-                if (f != NULL) {
-                        imprime_funcionario(f);
-                        free(f);
-                    } else {
-                        printf("Funcionario com codigo %d nao encontrado.\n", cod);
-                }
-                    fechar_arquivos_b_mais(m, i, d);
-                    }else printf("Arvore B+ inexistente, crie utilizando a opcao 12 do menu!!!\n");
-                break;
+				            
+				    if (criouarvorebmais == 1) {
+				        FILE *m, *i, *d;
+				        TFunc *f;
+				#if CHAVE_B_MAIS_USA_NOME
+				        char nome[200];
+				        printf("Informe o nome (exatamente como gravado): ");
+				        scanf("%*c%199[^\n]", nome);   // %*c descarta o '\n' que sobrou do menu
+				        abrir_arquivos_b_mais(&m, &i, &d);
+				        f = buscar_b_mais(0, nome, m, i, d);
+				#else
+				        int cod;
+				        printf("Informe o codigo: ");
+				        scanf("%d", &cod);
+				        abrir_arquivos_b_mais(&m, &i, &d);
+				        f = buscar_b_mais(cod, NULL, m, i, d);
+				#endif
+				        if (f != NULL) { imprime_funcionario(f); free(f); }
+				        else printf("Funcionario nao encontrado.\n");
+				        fechar_arquivos_b_mais(m, i, d);
+				    } else printf("Crie a arvore com a opcao 12!\n");
+				    break;
 
                 case (14):
                 // Verifica se a Arvore B+ foi criada
