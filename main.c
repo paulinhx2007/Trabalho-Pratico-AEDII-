@@ -241,13 +241,15 @@ int main(){
                     }
                 }else printf("Base de dados inexistente para ser ordenada, crie utilizando a opcao 1 do menu!!!\n");
                 break;
+			
             case (12):
                 if(crioubase==1){
                 criar_arvore_b_mais(arq, nFunc);
                 criouarvorebmais = 1;
                 }else printf("Base de dados inexistente, crie utilizando a opcao 1 do menu!!!\n");
                 break;
-            case (13):
+            
+			case (13):
 				            
 				    if (criouarvorebmais == 1) {
 				        FILE *m, *i, *d;
@@ -255,7 +257,7 @@ int main(){
 				#if CHAVE_B_MAIS_USA_NOME
 				        char nome[200];
 				        printf("Informe o nome (exatamente como gravado): ");
-				        scanf("%*c%199[^\n]", nome);   // %*c descarta o '\n' que sobrou do menu
+				        scanf("%*c%199[^\n]", nome);
 				        abrir_arquivos_b_mais(&m, &i, &d);
 				        f = buscar_b_mais(0, nome, m, i, d);
 				#else
